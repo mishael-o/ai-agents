@@ -8,7 +8,7 @@ This repository contains agents for [OpenCode](https://opencode.ai), and one set
 
 ## Install
 
-You need Node.js 20 or later, Git, and OpenCode 2 or later. Sign in to your model providers in OpenCode first. Some agents have an extension for OpenChamber, which is optional.
+You need Node.js 20 or later, Git, and OpenCode 2 or later. Sign in to your model providers in OpenCode first. Some agents have an extension for OpenChamber. It is optional, and it needs OpenChamber 2.11.2 or later.
 
 Run this command in a terminal. To see a list of the agents, do not write a name.
 

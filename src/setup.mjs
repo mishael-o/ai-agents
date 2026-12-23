@@ -151,7 +151,7 @@ const installExtensions = async (context, extensions) => {
     if (Object.keys(installed).some(folder => installed[folder] === id && existsSync(folder))) say(`  The extension ${id} is installed already.`);
     else {
       openLink(`openchamber://extensions/install?url=${encodeURIComponent(source)}`);
-      say(`  Approve the installation of ${id} in the OpenChamber window.`);
+      say(`  In the OpenChamber window, select Add, and approve the extension ${id}.`);
       say(`  If no window opens, add this address in Settings, Extensions: ${source}`);
     }
     // A setup without OpenChamber installs the skill alone. The extension contains the same skill.

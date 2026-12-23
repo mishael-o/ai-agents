@@ -1,0 +1,65 @@
+# Installs an agent with the real programs. Each week, it shows if a new version of OpenCode or OpenChamber breaks the setup.
+name: Install
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', LICENSE]
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm install --global @opencode/cli
+      - run: npm install --no-save playwright-core
+
+      - name: Install OpenChamber on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo openchamber/openchamber --pattern '*win-x64.exe' --output app.exe
+          Start-Process ./app.exe /S -Wait
+          "APP=$env:LOCALAPPDATA/Programs/@openchamberelectron/OpenChamber.exe" >> $env:GITHUB_ENV
+      - name: Install OpenChamber on macOS
+        if: runner.os == 'macOS'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Homebrew can be some versions behind.
+          gh release download --repo openchamber/openchamber --pattern '*mac-arm64.zip' --output app.zip
+          ditto -x -k app.zip /Applications
+          echo "APP=/Applications/OpenChamber.app/Contents/MacOS/OpenChamber" >> "$GITHUB_ENV"
+      - name: Install OpenChamber on Linux
+        if: runner.os == 'Linux'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo openchamber/openchamber --pattern '*linux-amd64.deb' --output app.deb
+          sudo apt-get update -q
+          sudo apt-get install -y -q ./app.deb xvfb xdg-utils dbus-x11
+          echo "APP=/opt/OpenChamber/openchamber" >> "$GITHUB_ENV"
+
+      # Linux has no screen on the test machine, so xvfb makes one.
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a dbus-run-session' || '' }} node tests/install.mjs
+        shell: bash
+        env:
+          TEST_KEY: test
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: openchamber-${{ matrix.os }}
+          path: openchamber.png
