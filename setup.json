@@ -1,0 +1,10 @@
+{
+  "name": "software-orchestrator",
+  "version": "v14",
+  "roleFolder": "orchestrator",
+  "skills": [
+    { "name": "caveman", "source": "juliusbrussee/caveman" },
+    { "name": "asd-ste100", "source": "danyuchn/asd-ste100-skill" }
+  ],
+  "extension": { "id": "approval-page", "source": "https://github.com/mishael-o/approval-page.git" }
+}

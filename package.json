@@ -1,0 +1,11 @@
+{
+  "name": "software-orchestrator",
+  "version": "1.0.0",
+  "description": "Installs the OpenCode agent software-orchestrator, its skills, and its approval page",
+  "private": true,
+  "type": "module",
+  "bin": "src/cli.mjs",
+  "files": ["agent", "src", "setup.json"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test tests/setup.test.mjs" }
+}
