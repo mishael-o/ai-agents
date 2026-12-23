@@ -8,17 +8,26 @@ const MODEL_LINE = /^model: (\S+)/m;
 const ROLE_ROW = new RegExp(`^\\| (?<role>\\S+) \\| (?<subagent>\`[^\`]+\`) \\| \`(?<model>[^\`]+)\` \\| (?:\`(?<fallback>[^\`]+)\`|${NO_FALLBACK}) \\|$`, 'gm');
 
 // Returns the text of each agent file in a folder. The folder can also contain other agents.
-export const readAgent = (folder, { name, roleFolder }) => {
-  const roles = existsSync(join(folder, roleFolder)) ? readdirSync(join(folder, roleFolder)).filter(file => file.endsWith('.md')) : [];
-  const files = [`${name}.md`, ...roles.map(file => `${roleFolder}/${file}`)].filter(file => existsSync(join(folder, file)));
+export const readAgent = (folder, { name, roleFolders }) => {
+  const rolesIn = roleFolder => existsSync(join(folder, roleFolder))
+    ? readdirSync(join(folder, roleFolder)).filter(file => file.endsWith('.md')).map(file => `${roleFolder}/${file}`)
+    : [];
+  const files = [`${name}.md`, ...roleFolders.flatMap(rolesIn)].filter(file => existsSync(join(folder, file)));
   return new Map(files.map(file => [file, readFileSync(join(folder, file), 'utf8')]));
 };
 
-// Returns the model of the lead, and the model and the fallback of each other role.
+const ROLE_TABLE = /^\| Role \| Subagent \| Model \| Fallback \|\n\|.*\n(?<rows>(?:\|.*\n?)*)/m;
+
+// Returns the model of the lead, and the model and the fallback of each other role. An agent file can have none of these.
 export const readChoices = text => {
-  const choices = { lead: { model: MODEL_LINE.exec(text)?.[1] } };
+  const rows = ROLE_TABLE.exec(text)?.groups.rows.trim().split('\n') ?? [];
+  const incorrect = rows.find(row => !row.match(ROLE_ROW));
+  if (incorrect) throw new Error(`This row of the table with the roles does not have the correct form: ${incorrect}`);
+
+  const choices = {};
+  const model = MODEL_LINE.exec(text)?.[1];
+  if (model) choices.lead = { model };
   for (const { groups } of text.matchAll(ROLE_ROW)) choices[groups.role] = { model: groups.model, fallback: groups.fallback ?? '' };
-  if (!choices.lead.model || Object.keys(choices).length < 2) throw new Error('The models in the agent file do not have the expected form.');
   return choices;
 };
 
