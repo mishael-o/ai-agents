@@ -4,7 +4,7 @@ This is an agent for [OpenCode](https://opencode.ai). It takes a software task f
 
 ## Install
 
-You need Node.js 20 or later, Git, and OpenCode 2. Sign in to your model providers in OpenCode first. OpenChamber is optional. It shows the approval page of the agent.
+You need Node.js 20 or later, Git, and OpenCode 2 or later. Sign in to your model providers in OpenCode first. OpenChamber 2.11.2 or later is optional. It shows the approval page of the agent.
 
 Run this command in a terminal:
 
@@ -25,9 +25,11 @@ Then choose the agent `software-orchestrator` in OpenCode or OpenChamber.
 
 - **Agent:** run the same command again. The setup remembers your models.
 - **Skills:** run `npx skills update caveman asd-ste100 --global`.
-- **Approval page:** open Settings, and then Extensions, in OpenChamber.
+- **Approval page:** open Settings, and then Extensions, in OpenChamber. Without OpenChamber, run `npx skills update approval-page --global`.
 
 ## Go back or remove
+
+If you use the variable `XDG_CONFIG_HOME`, the setup uses its folder instead of `~/.config`.
 
 To go back, copy the files from `~/.config/opencode/agent-backups/<date>/` to `~/.config/opencode/agents/`.
 

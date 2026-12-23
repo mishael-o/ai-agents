@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, test } from 'node:test';
 import { readAgent, readChoices, writeChoices } from '../src/files.mjs';
+import { readModels } from '../src/models.mjs';
 import { setup } from '../src/setup.mjs';
 
 const settings = JSON.parse(readFileSync(new URL('../setup.json', import.meta.url), 'utf8'));
@@ -13,7 +14,8 @@ const source = readAgent(fileURLToPath(new URL('../agent', import.meta.url)), se
 const leadFile = `${settings.name}.md`;
 const standard = readChoices(source.get(leadFile));
 const efforts = ['low', 'medium', 'high', 'max'];
-const names = [...new Set(Object.values(standard).flatMap(({ model, fallback }) => [model, fallback]).filter(Boolean).map(name => name.split('#')[0]))];
+// The models of the agent, and three models for the answers in the tests.
+const names = ['test/one', 'test/two', 'test/plain', ...new Set(Object.values(standard).flatMap(({ model, fallback }) => [model, fallback]).filter(Boolean).map(name => name.split('#')[0]))];
 
 let home;
 beforeEach(() => { home = mkdtempSync(join(tmpdir(), 'setup test ')); });
@@ -23,8 +25,16 @@ const file = (...parts) => join(home, ...parts);
 const write = (path, text) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); };
 const live = () => readAgent(file('.config', 'opencode', 'agents'), settings);
 
+// The answer of OpenCode for a list of models. The model "plain" has no efforts.
+const modelList = models => JSON.stringify({
+  data: models.map(name => {
+    const [providerID, id] = name.split('/');
+    return { providerID, id, enabled: true, variants: id === 'plain' ? [] : efforts.map(effort => ({ id: effort })) };
+  }),
+});
+
 // `answers` maps a part of a question to its answers, in sequence. Each other question gets the Enter key, and the installation gets "y".
-const start = async (answers = {}, { models = [...names, 'test/plain'], version = 'opencode v2.6.7' } = {}) => {
+const start = async (answers = {}, { models = names, version = 'opencode v2.6.7' } = {}) => {
   const result = { text: '', links: [], commands: [] };
   const left = Object.entries({ 'Install the agent': ['y'], ...answers }).map(([part, list]) => [part, [...list]]);
   const ask = async question => {
@@ -36,7 +46,7 @@ const start = async (answers = {}, { models = [...names, 'test/plain'], version 
   const run = command => {
     result.commands.push(command);
     if (command === 'opencode --version') return version;
-    if (command.startsWith('opencode api')) return JSON.stringify({ data: models.map(name => { const [providerID, id] = name.split('/'); return { providerID, id, enabled: true, variants: id === 'plain' ? [] : efforts.map(effort => ({ id: effort })) }; }) });
+    if (command.startsWith('opencode api')) return modelList(models);
     const skill = /--skill (\S+)/.exec(command)?.[1];
     if (skill) write(file('.agents', 'skills', skill, 'SKILL.md'), 'skill');
     return '';
@@ -53,26 +63,26 @@ test('The Enter key installs the agent without a change', async () => {
 });
 
 test('The setup writes the chosen models, and remembers them', async () => {
-  await start({ 'lead [': ['CLAUDE-AGENT/fable#LOW'], 'worker [': ['plain'], 'worker, fallback': ['-'], Number: ['1'] });
+  await start({ 'lead [': ['TEST/one#LOW'], 'worker [': ['test/plain'], 'worker, fallback': ['-'] });
   const choices = readChoices(live().get(leadFile));
-  assert.equal(choices.lead.model, 'claude-agent/fable#low');
+  assert.equal(choices.lead.model, 'test/one#low');
   assert.deepEqual(choices.worker, { model: 'test/plain', fallback: '' });
   assert.deepEqual(choices.explorer, standard.explorer);
 
   const { text, commands } = await start();
   assert.match(text, /The agent is installed already/);
   assert.ok(!commands.some(command => command.startsWith('npx')));
-  assert.equal(readChoices(live().get(leadFile)).lead.model, 'claude-agent/fable#low');
+  assert.equal(readChoices(live().get(leadFile)).lead.model, 'test/one#low');
   assert.ok(!text.includes('lead ['), 'One answer keeps all models');
 
-  await start({ 'Keep these models': ['n'], 'lead [': ['claude-agent/opus#high'] });
-  assert.equal(readChoices(live().get(leadFile)).lead.model, 'claude-agent/opus#high');
+  await start({ 'Keep these models': ['no'], 'Install the agent': ['Yes'], 'lead [': ['test/two#high'] });
+  assert.equal(readChoices(live().get(leadFile)).lead.model, 'test/two#high');
 });
 
 test('An incorrect answer gets the question again', async () => {
-  const { text } = await start({ 'lead [': ['OPUS#', 'opus', 'opus'], Number: ['99', '1'], 'Effort:': ['much', 'max'] });
+  const { text } = await start({ 'lead [': ['TWO#', 'test/tw', 'test/tw'], Number: ['99', '1'], 'Effort:': ['much', 'max'] });
   for (const part of ['No model has this text', 'This number is not in the list', 'This effort is not in the list']) assert.ok(text.includes(part), part);
-  assert.equal(readChoices(live().get(leadFile)).lead.model, 'claude-agent/opus#max');
+  assert.equal(readChoices(live().get(leadFile)).lead.model, 'test/two#max');
 });
 
 test('A role needs a model that is available, but no fallback', async () => {
@@ -119,10 +129,19 @@ test('OpenChamber gets the extension, and other computers get only the skill', a
   mkdirSync(file('.config', 'openchamber'), { recursive: true });
   const second = await start();
   assert.deepEqual(second.links, ['openchamber://extensions/install?url=https%3A%2F%2Fgithub.com%2Fmishael-o%2Fapproval-page.git']);
-  assert.match(second.text, /delete the folder/);
+  assert.match(second.text, /remove the folder/);
 
   write(file('.config', 'openchamber', 'extensions.json'), JSON.stringify({ installedIds: { [home]: settings.extension.id } }));
   assert.deepEqual((await start()).links, []);
+});
+
+test('The setup waits for the models of OpenCode', async () => {
+  const lists = [[], [], ['test/one']];
+  const said = [];
+  const models = await readModels(() => modelList(lists.shift()), text => said.push(text), 0);
+  assert.deepEqual([...models.keys()], ['test/one']);
+  assert.equal(said.length, 1);
+  await assert.rejects(readModels(() => modelList([]), () => {}, 0), /Sign in to a provider/);
 });
 
 test('The setup stops if OpenCode is too old', async () => {

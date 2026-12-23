@@ -1,12 +1,11 @@
 // Finds the available models, and asks the user for the model of each role.
 
-const START_WAIT = 2000;
-
 // Returns a map from "provider/model" to the list of its efforts.
-export const readModels = async (run, wait = START_WAIT) => {
+export const readModels = async (run, say, wait = 2000) => {
   let data = [];
   // The list is empty for some seconds after OpenCode starts.
   for (let i = 0; i < 15 && !data.length; i++) {
+    if (i === 1) say('  Waiting for the models of OpenCode...');
     if (i) await new Promise(done => setTimeout(done, wait));
     data = JSON.parse(run('opencode api get /api/model')).data ?? [];
   }
@@ -33,10 +32,16 @@ export const findModel = (models, name) => {
 // Shows the models that contain the text, and asks for one of them and for its effort. It returns undefined if the answer is not correct.
 const selectModel = async ({ ask, say, models }, text, currentEffort) => {
   const found = [...models.keys()].filter(key => key.toLowerCase().includes(text.toLowerCase()));
-  if (!found.length) return say('    No model has this text. Write a part of a name, such as "opus" or "gpt".');
+  if (!found.length) {
+    say('    No model has this text. Write a part of a name, such as "opus" or "gpt".');
+    return undefined;
+  }
   found.forEach((name, i) => say(`    ${i + 1}. ${name}`));
   const model = found[Number(await ask('    Number')) - 1];
-  if (!model) return say('    This number is not in the list.');
+  if (!model) {
+    say('    This number is not in the list.');
+    return undefined;
+  }
 
   const efforts = models.get(model);
   if (!efforts.length) return model;

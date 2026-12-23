@@ -9,12 +9,14 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 const readJson = (file, standard) => existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : standard;
 
+const isYes = answer => /^y(es)?$/i.test(answer);
+
 const checkPrograms = run => {
   const version = program => {
     try { return run(`${program} --version`); } catch { throw new Error(`"${program}" is not installed. Install it, and start the setup again.`); }
   };
   version('git');
-  if (Number(/\d+/.exec(version('opencode'))) < 2) throw new Error('This agent needs OpenCode 2 or later. Update OpenCode, and start the setup again.');
+  if (Number(/\d+/.exec(version('opencode'))?.[0]) < 2) throw new Error('This agent needs OpenCode 2 or later. Update OpenCode, and start the setup again.');
 };
 
 const askChoices = async (context, choices) => {
@@ -60,10 +62,10 @@ export const setup = async ({ ask, say, run, openLink, home, env }) => {
   // The models that the user chose the last time replace the models of the version.
   const saved = readJson(choicesFile);
   for (const role of Object.keys(choices)) Object.assign(choices[role], saved?.[role]);
-  const models = await readModels(run);
+  const models = await readModels(run, say);
   showChoices(say, choices);
   const areAvailable = Object.values(choices).flatMap(({ model, fallback }) => [model, fallback]).every(name => !name || findModel(models, name));
-  const isKept = saved && areAvailable && (await ask('  Keep these models? (y/n) [y]') || 'y').toLowerCase() === 'y';
+  const isKept = saved && areAvailable && isYes(await ask('  Keep these models? (y/n) [y]') || 'y');
   if (!isKept) {
     await askChoices({ ask, say, models }, choices);
     showChoices(say, choices);
@@ -72,7 +74,7 @@ export const setup = async ({ ask, say, run, openLink, home, env }) => {
   const live = readAgent(liveFolder, settings);
   const removed = [...live.keys()].filter(file => !files.has(file));
   if (removed.length) say(`These files are not a part of the agent. The setup makes a backup and removes them: ${removed.join(', ')}`);
-  if ((await ask('Install the agent with these models? (y/n)')).toLowerCase() !== 'y') return say('Nothing changed.');
+  if (!isYes(await ask('Install the agent with these models? (y/n)'))) return say('Nothing changed.');
 
   files.set(leadFile, writeChoices(files.get(leadFile), choices));
   const backupFolder = join(configFolder, 'agent-backups', new Date().toISOString().replace(/\D/g, '-').slice(0, 23));
@@ -97,7 +99,7 @@ export const setup = async ({ ask, say, run, openLink, home, env }) => {
   const appFolder = env.OPENCHAMBER_DATA_DIR || join(home, '.config', 'openchamber');
   const standard = existsSync(appFolder) ? 'y' : 'n';
   const answer = await ask(`  Do you use OpenChamber on this computer? (y/n) [${standard}]`) || standard;
-  if (answer.toLowerCase() !== 'y') {
+  if (!isYes(answer)) {
     say('  The page needs OpenChamber. Without it, the agent shows the same list as text. This needs only the skill.');
     installSkill({ name: id, source });
   } else {
@@ -110,7 +112,7 @@ export const setup = async ({ ask, say, run, openLink, home, env }) => {
       say(`  If no window opens, add this address in Settings, Extensions: ${source}`);
     }
     // A setup without OpenChamber installs the skill alone. The extension contains the same skill.
-    if (existsSync(skillFolder(id))) say(`  After the installation, delete the folder ${skillFolder(id)}, because the extension contains this skill.`);
+    if (existsSync(skillFolder(id))) say(`  After the installation, remove the folder ${skillFolder(id)}, because the extension contains this skill.`);
   }
   say(`\nThe setup is complete. Choose the agent "${settings.name}" in OpenCode or OpenChamber.`);
 };
