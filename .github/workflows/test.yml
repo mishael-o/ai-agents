@@ -12,9 +12,11 @@ jobs:
         os: [windows-latest, macos-latest, ubuntu-latest]
         node: [20, 24]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
+      - run: npm ci
       - run: npm test

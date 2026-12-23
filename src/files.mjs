@@ -31,6 +31,13 @@ export const readChoices = text => {
   return choices;
 };
 
+// Returns the first sentence of the description for each role. The lead is the agent itself.
+export const readJobs = (files, leadFile) => {
+  const job = file => /^description: *["']?([^.\n"']+)/m.exec(files.get(file) ?? '')?.[1];
+  const jobs = { lead: job(leadFile) };
+  for (const { groups } of files.get(leadFile).matchAll(ROLE_ROW)) jobs[groups.role] = job(`${groups.subagent.replaceAll('`', '')}.md`);
+  return jobs;
+};
 export const writeChoices = (text, choices) => text
   .replace(MODEL_LINE, () => `model: ${choices.lead.model}`)
   .replace(ROLE_ROW, (...match) => {

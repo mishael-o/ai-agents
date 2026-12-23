@@ -8,7 +8,7 @@ This repository contains agents for [OpenCode](https://opencode.ai), and one set
 
 ## Install
 
-You need Node.js 20 or later, Git, and OpenCode 2 or later. Sign in to your model providers in OpenCode first. Some agents have an extension for OpenChamber. It is optional, and it needs OpenChamber 2.11.2 or later.
+You need Node.js 20.12 or later, Git, and OpenCode 2 or later. Sign in to your model providers in OpenCode first. Some agents have an extension for OpenChamber. It is optional, and it needs OpenChamber 2.11.2 or later.
 
 Run this command in a terminal. To see a list of the agents, do not write a name.
 
@@ -16,7 +16,21 @@ Run this command in a terminal. To see a list of the agents, do not write a name
 npx github:mishael-o/ai-agents software-orchestrator
 ```
 
-The setup asks which models to use, if the agent permits this. Then it makes a backup of an older version, and installs the agent in `~/.config/opencode/agents/`. It also installs the skills and the extensions of the agent. Then choose the agent in OpenCode or OpenChamber.
+The setup shows menus. You do not write model names.
+
+| Key | What it does |
+| --- | --- |
+| Up, Down | Moves in a menu |
+| Letters | Searches in the list of the models |
+| Enter | Selects. If you press only Enter, you keep the models that the menu shows. |
+| Escape | Goes back to the menu before. If there is none, it stops the setup. |
+| Ctrl+C | Stops the setup. Before the installation starts, this changes nothing. |
+
+If a model is not available on your computer, the setup uses the fallback of that role, and tells you. If the first model is available again later, the next run uses it again.
+
+Then the setup makes a backup of an older version, and installs the agent in `~/.config/opencode/agents/`. It also installs the skills and the extensions of the agent. Then choose the agent in OpenCode or OpenChamber.
+
+To install without questions, for example in a script, add `--yes`. The setup then uses your last models or the recommended models. It stops if a role has no model that is available.
 
 ## Update
 
@@ -42,7 +56,7 @@ This example adds the agent `change-reviewer` with one subagent.
 
 1. Write the agent in `agents/change-reviewer/files/change-reviewer.md`, and the subagent in `agents/change-reviewer/files/change-review/checker.md`. The [OpenCode documentation](https://opencode.ai/docs/agents) gives the form of these files.
 2. Write the settings in `agents/change-reviewer/agent.json`.
-3. Run `npm test`. It finds mistakes, and installs each agent in a temporary folder.
+3. Run `npm install` one time, and then `npm test`. The test finds mistakes, and installs each agent in a temporary folder.
 4. Add the agent to the table at the start of this file.
 
 ```json

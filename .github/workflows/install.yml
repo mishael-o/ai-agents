@@ -23,6 +23,7 @@ jobs:
         with:
           node-version: 24
       - run: npm install --global @opencode/cli
+      - run: npm ci
       - run: npm install --no-save playwright-core
 
       - name: Install OpenChamber on Windows

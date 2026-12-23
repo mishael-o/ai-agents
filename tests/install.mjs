@@ -1,7 +1,7 @@
 // Runs the public command with the real OpenCode and the real OpenChamber, as a user does.
 // It changes the home folder, so it runs only on the test machines of .github/workflows/install.yml.
 import assert from 'node:assert/strict';
-import { execSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { readConfig } from '../src/config.mjs';
 import { readAgent, readChoices } from '../src/files.mjs';
+import { openTerminal } from './terminal.mjs';
 
 const { APP, CI, GITHUB_REPOSITORY, GITHUB_SHA } = process.env;
 assert.ok(CI, 'This test changes the home folder. Run it only on a test machine.');
@@ -45,12 +46,22 @@ const addModels = () => {
   writeFileSync(home('.config', 'opencode', 'opencode.json'), JSON.stringify({ providers }));
 };
 
-const runSetup = answers => {
-  const output = execSync(`npx -y github:${GITHUB_REPOSITORY}#${GITHUB_SHA} ${NAME}`, { input: `${answers.join('\n')}\n`, encoding: 'utf8' });
-  console.log(output);
-  return output;
+const startSetup = () => openTerminal(`npx -y github:${GITHUB_REPOSITORY}#${GITHUB_SHA} ${NAME}`, { seconds: 180 });
+
+// Presses the Enter key for each question. The setup asks about OpenChamber only if the extension is not installed.
+const acceptAll = async (setup, ...questions) => {
+  for (const question of ['Looks good, continue', ...questions, `Install ${NAME}?`]) {
+    await setup.see(question);
+    setup.press('enter');
+  }
 };
 
+const finish = async setup => {
+  const exitCode = await setup.end();
+  console.log(setup.text());
+  assert.equal(exitCode, 0);
+  return setup.text();
+};
 const startOpenChamber = async () => {
   // The Linux test machine does not permit the sandbox of the app.
   const parameters = [`--remote-debugging-port=${DEBUG_PORT}`, ...process.platform === 'linux' ? ['--no-sandbox'] : []];
@@ -64,8 +75,9 @@ const startOpenChamber = async () => {
 addModels();
 
 console.log('--- Without OpenChamber');
-const keepAllModels = Object.keys(choices).flatMap(role => role === 'lead' ? [''] : ['', '']);
-runSetup([...keepAllModels, 'y', 'n']);
+const first = startSetup();
+await acceptAll(first, 'Do you use OpenChamber');
+await finish(first);
 assert.deepEqual(readAgent(home('.config', 'opencode', 'agents'), config), source);
 for (const skill of ['caveman', 'asd-ste100', 'approval-page']) assert.ok(existsSync(join(skillFolder(skill), 'SKILL.md')), `The skill ${skill} is missing.`);
 rmSync(skillFolder('approval-page'), { recursive: true });
@@ -73,11 +85,12 @@ rmSync(skillFolder('approval-page'), { recursive: true });
 console.log('--- With OpenChamber');
 const page = await startOpenChamber();
 try {
-  assert.match(runSetup(['y', 'y', 'y']), /The agent is installed already/);
   // OpenChamber shows the reason of a refused extension for only some seconds, so write it down.
   page.on('response', async response => {
     if (response.url().endsWith('/api/guests') && !response.ok()) console.log('OpenChamber refused the extension:', await response.text());
   });
+  const second = startSetup();
+  await acceptAll(second, 'Do you use OpenChamber');
   // The app hides the roles of these buttons, so find them by their text.
   for (const text of [/^Add$/, /^Allow and enable$/]) await page.locator('button', { hasText: text }).click({ timeout: 60_000 });
   const extensions = home('.config', 'openchamber', 'extensions.json');
@@ -86,7 +99,11 @@ try {
     return Object.keys(installed).find(path => installed[path] === 'approval-page');
   });
   assert.ok(existsSync(join(folder, 'skills', 'approval-page', 'SKILL.md')));
-  assert.match(runSetup(['y', 'y', 'y']), /The extension approval-page is installed already/);
+  assert.match(await finish(second), /Extension approval-page is installed\s/);
+
+  const third = startSetup();
+  await acceptAll(third);
+  assert.match(await finish(third), /Extension approval-page is installed already/);
 } finally {
   console.log((await page.locator('body').innerText()).slice(-1500));
   await page.screenshot({ path: 'openchamber.png' });
