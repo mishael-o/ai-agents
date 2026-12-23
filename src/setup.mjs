@@ -126,11 +126,11 @@ const skillFolder = (home, name) => join(home, '.agents', 'skills', name);
 
 const installSkill = ({ say, run, home }, name, source) => {
   const file = join(skillFolder(home, name), 'SKILL.md');
-  if (existsSync(file)) return say(`  ${name} is installed already.`);
+  if (existsSync(file)) return say(`  The skill ${name} is installed already.`);
   let output;
   try { output = run(`npx -y skills add ${source} --skill ${name} --global --yes --agent opencode`); } catch (error) { output = `${error.stdout ?? ''}${error.stderr ?? error.message}`; }
   if (!existsSync(file)) throw new Error(`The skill "${name}" from "${source}" is not installed.\n${output}`);
-  say(`  ${name} is installed.`);
+  say(`  The skill ${name} is installed.`);
 };
 
 const installExtensions = async (context, extensions) => {
@@ -144,11 +144,11 @@ const installExtensions = async (context, extensions) => {
 
   for (const { id, source, skill, without } of extensions) {
     if (!hasApp) {
-      say(`  ${id} needs OpenChamber, so the setup does not install it.${without ? ` ${without}` : ''}`);
+      say(`  The extension ${id} needs OpenChamber, so the setup does not install it.${without ? ` ${without}` : ''}`);
       if (skill) installSkill(context, skill, source);
       continue;
     }
-    if (Object.keys(installed).some(folder => installed[folder] === id && existsSync(folder))) say(`  ${id} is installed already.`);
+    if (Object.keys(installed).some(folder => installed[folder] === id && existsSync(folder))) say(`  The extension ${id} is installed already.`);
     else {
       openLink(`openchamber://extensions/install?url=${encodeURIComponent(source)}`);
       say(`  Approve the installation of ${id} in the OpenChamber window.`);
